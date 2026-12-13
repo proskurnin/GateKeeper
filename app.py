@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-VERSION = '1.2.0'  # = top entry of releases.json
+VERSION = '1.2.1'  # = top entry of releases.json
 ETC = Path(os.environ.get('GK_ETC', '/etc/gatekeeper'))
 VAR = Path(os.environ.get('GK_VAR', '/var/lib/gatekeeper'))
 APP = Path(__file__).resolve().parent
@@ -447,7 +447,7 @@ class H(BaseHTTPRequestHandler):
             f, ct = STATIC[p]
             return self.send(200, (APP / f).read_bytes(), ct)
         if p == 'api/me':
-            return self.send(200, {'auth': valid_session(self.cookie()), 'version': VERSION, 'notice': SET['notice']})
+            return self.send(200, {'auth': valid_session(self.cookie())})
         if p == 'api/state':
             if not valid_session(self.cookie()):
                 return self.send(401, {'error': 'Нужно войти'})
