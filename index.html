@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Расписания Клиентов</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="login" class="login" hidden>
+	<form id="login-form" class="card login-card" autocomplete="on">
+		<h1>Расписания Клиентов</h1>
+		<input type="text" name="username" value="gatekeeper" autocomplete="username" hidden>
+		<label for="pw">Пароль</label>
+		<input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+		<button type="submit" class="btn primary">Войти</button>
+		<p id="login-err" class="err" role="alert"></p>
+	</form>
+</div>
+
+<div id="app" hidden>
+	<header class="top">
+		<div class="brand">
+			<h1>Расписания Клиентов</h1>
+			<button id="global" class="pill" type="button" title="Общий выключатель: включить или выключить все расписания разом"></button>
+			<button id="ver" class="ver" type="button" title="Что нового" hidden></button>
+		</div>
+		<button id="logout" class="btn ghost" type="button">Выйти</button>
+	</header>
+	<p id="global-note" class="note warn" hidden>Все расписания выключены общим переключателем: по времени никто не выключается. Кнопки «Выключить» и «Включить» у клиентов работают.</p>
+	<p id="load-err" class="note bad" hidden></p>
+
+	<nav class="tabs" role="tablist">
+		<button type="button" role="tab" data-tab="clients" aria-selected="true">Клиенты</button>
+		<button type="button" role="tab" data-tab="schedules" aria-selected="false">Расписания</button>
+		<button type="button" role="tab" data-tab="events" aria-selected="false">Журнал</button>
+	</nav>
+
+	<section id="tab-clients" class="tab">
+		<div class="toolbar">
+			<input id="q" type="search" placeholder="Поиск клиента" autocomplete="off">
+			<label class="check"><input id="show-service" type="checkbox"> служебные</label>
+		</div>
+		<div id="clients"></div>
+	</section>
+
+	<section id="tab-schedules" class="tab" hidden>
+		<div class="toolbar"><button id="add-schedule" class="btn primary" type="button">＋ Новое расписание</button></div>
+		<div id="schedules"></div>
+	</section>
+
+	<section id="tab-events" class="tab" hidden>
+		<ul id="events" class="events"></ul>
+	</section>
+
+	<footer id="notice" class="foot" hidden></footer>
+</div>
+
+<dialog id="editor">
+	<form id="ed-form" method="dialog" class="ed">
+		<h2 id="ed-title">Расписание</h2>
+		<label for="ed-name">Название</label>
+		<input id="ed-name" maxlength="40" required placeholder="Например, Ночь">
+		<div class="lbl">Дни</div>
+		<div id="ed-days" class="days"></div>
+		<div class="quick">
+			<button type="button" class="btn ghost sm" data-days="mon,tue,wed,thu,fri">будни</button>
+			<button type="button" class="btn ghost sm" data-days="sat,sun">выходные</button>
+			<button type="button" class="btn ghost sm" data-days="mon,tue,wed,thu,fri,sat,sun">все</button>
+			<button type="button" class="btn ghost sm" data-days="sun,mon,tue,wed,thu">вечера перед учёбой</button>
+		</div>
+		<div class="times">
+			<div><label for="ed-from-h">Доступ закрыт с</label><span class="tsel"><select id="ed-from-h" aria-label="часы"></select>:<select id="ed-from-m" aria-label="минуты"></select></span></div>
+			<div><label for="ed-to-h">до</label><span class="tsel"><select id="ed-to-h" aria-label="часы"></select>:<select id="ed-to-m" aria-label="минуты"></select></span></div>
+		</div>
+		<p class="hint">Если окно переходит через полночь (23:00–07:00), оно относится к дню, в который начинается.</p>
+		<label class="check"><input id="ed-enabled" type="checkbox" checked> это расписание включено</label>
+		<p id="ed-global" class="note warn sm" hidden>Сейчас выключены все расписания (переключатель вверху страницы). Это расписание начнёт работать, когда вы их включите.</p>
+		<div class="lbl">Клиенты</div>
+		<input id="ed-q" type="search" placeholder="Поиск" autocomplete="off">
+		<div id="ed-clients" class="pick"></div>
+		<p id="ed-err" class="err" role="alert"></p>
+		<div class="ed-actions">
+			<button id="ed-delete" type="button" class="btn danger">Удалить</button>
+			<span class="grow"></span>
+			<button id="ed-cancel" type="button" class="btn ghost">Отмена</button>
+			<button id="ed-save" type="submit" class="btn primary">Сохранить</button>
+		</div>
+	</form>
+</dialog>
+<dialog id="notes">
+	<div class="ed">
+		<h2>Что нового</h2>
+		<div id="notes-list" class="notes"></div>
+		<div class="ed-actions"><span class="grow"></span><button id="notes-close" type="button" class="btn primary">Закрыть</button></div>
+	</div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

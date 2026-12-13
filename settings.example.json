@@ -1,0 +1,18 @@
+{
+ "listen": "127.0.0.1",
+ "port": 18790,
+ "base_path": "/gatekeeper/",
+ "origin": "https://example.com",
+ "timezone": "Europe/Moscow",
+ "api": {
+  "base": "https://127.0.0.1:2053/panel-path",
+  "token": "API-TOKEN",
+  "verify_tls": false
+ },
+ "protected": {
+  "prefixes": ["service-"],
+  "groups": ["System"],
+  "emails": []
+ },
+ "notice": ""
+}
