@@ -11,23 +11,27 @@ Files (paths can be moved with GK_ETC / GK_VAR):
   /etc/gatekeeper/auth.json       scrypt hash of the page password (set-password)
   /var/lib/gatekeeper/config.json schedules, manual overrides, global switch
   /var/lib/gatekeeper/state.json  what the scheduler applied last
+  /var/lib/gatekeeper/health.json  written by the scheduler every minute (see health)
   /var/lib/gatekeeper/sessions.json, events.jsonl
 
   app.py                serve (default)
   app.py set-password   read a new password from stdin
   app.py tick           one scheduler pass and exit
+  app.py health         print the scheduler's health as JSON; exit code 1 on a problem
 """
 import datetime, hashlib, hmac, json, os, re, secrets, ssl, sys, threading, time, traceback, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-VERSION = '1.2.1'  # = top entry of releases.json
+VERSION = '1.3.0'  # = top entry of releases.json
 ETC = Path(os.environ.get('GK_ETC', '/etc/gatekeeper'))
 VAR = Path(os.environ.get('GK_VAR', '/var/lib/gatekeeper'))
 APP = Path(__file__).resolve().parent
 DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 SESSION_TTL = 30 * 86400
+API_CHECK_EVERY = 600  # read the account list this often even when nothing has to be switched
+STALL_AFTER = 180      # health: the scheduler must have finished a pass within this many seconds
 LOCK = threading.RLock()
 
 
@@ -216,13 +220,69 @@ def tick(by='расписание'):
             jsave(VAR / 'state.json', st)
 
 
-def scheduler():
-    while True:
+def check_api(cfg):
+    """Read the account list: proves the API answers and finds scheduled accounts it no longer has."""
+    known = {c.get('email') for c in panel_clients()}
+    names = set(cfg['overrides']) | {e for s in cfg['schedules'] for e in s.get('clients', [])}
+    return len(known), sorted(names - known)
+
+
+def heartbeat(h):
+    """One scheduler pass plus the health record. Returns the updated record."""
+    h = dict(h, version=VERSION)
+    try:
+        tick()
+        h['tick_error'] = ''
+    except Exception as ex:
+        traceback.print_exc()
+        h['tick_error'] = str(ex)[:300]
+    now = int(time.time())
+    if h.get('api_error') or now - h.get('api_t', 0) >= API_CHECK_EVERY - 5:
         try:
-            tick()
-        except Exception:
-            traceback.print_exc()
+            h['accounts'], h['missing'] = check_api(load_cfg())
+            h.update(api_t=now, api_error='')
+        except Exception as ex:
+            h['api_error'] = str(ex)[:300]
+    h['failing'] = sorted(e for e, v in jload(VAR / 'state.json', {}).items() if v.get('fail'))
+    h['t'] = now
+    try:
+        jsave(VAR / 'health.json', h)
+    except Exception:
+        traceback.print_exc()
+    return h
+
+
+def scheduler():
+    h = {k: v for k, v in jload(VAR / 'health.json', {}).items() if k in ('api_t', 'accounts', 'missing')}
+    while True:
+        h = heartbeat(h)
         time.sleep(60 - time.time() % 60 + 2)
+
+
+def health(now=None):
+    """Read-only summary of health.json for monitoring."""
+    now = int(now or time.time())
+    h = jload(VAR / 'health.json', {})
+    problems = []
+    if not h:
+        problems.append('scheduler has not run yet')
+    else:
+        age = now - h.get('t', 0)
+        if age > STALL_AFTER:
+            problems.append(f'scheduler stalled: last pass {age} s ago')
+        if h.get('tick_error'):
+            problems.append('scheduler error: ' + h['tick_error'])
+        if h.get('api_error'):
+            problems.append('API error: ' + h['api_error'])
+        elif now - h.get('api_t', 0) > 3 * API_CHECK_EVERY:
+            problems.append(f'API not checked for {now - h.get("api_t", 0)} s')
+        if h.get('failing'):
+            problems.append('cannot switch: ' + ', '.join(h['failing']))
+        if h.get('missing'):
+            problems.append('scheduled but unknown to the API: ' + ', '.join(h['missing']))
+        if h.get('version') != VERSION:
+            problems.append(f'running {h.get("version")}, installed {VERSION}: restart the service')
+    return dict(h, ok=not problems, problems=problems, age=now - h.get('t', now))
 
 
 # ---------- auth ----------
@@ -513,6 +573,10 @@ def main():
     if cmd == 'tick':
         tick('вручную')
         return
+    if cmd == 'health':
+        r = health()
+        print(json.dumps(r, ensure_ascii=False))
+        sys.exit(0 if r['ok'] else 1)
     try:
         top = json.loads((APP / 'releases.json').read_text())[0]['version']
         if top != VERSION:
