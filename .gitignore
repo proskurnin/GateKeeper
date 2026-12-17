@@ -1,5 +1,4 @@
-__pycache__/
-*.pyc
+/gatekeeper
 /settings.json
 /auth.json
 /var/
